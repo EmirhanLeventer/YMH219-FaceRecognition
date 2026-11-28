@@ -70,6 +70,7 @@ partial class MainForm
         btnStartCamera.TabIndex = 1;
         btnStartCamera.Text = "Kamerayı Başlat";
         btnStartCamera.UseVisualStyleBackColor = true;
+        btnStartCamera.Click += btnStartCamera_Click;
         //
         // btnStopCamera
         //
@@ -80,6 +81,7 @@ partial class MainForm
         btnStopCamera.TabIndex = 2;
         btnStopCamera.Text = "Kamerayı Durdur";
         btnStopCamera.UseVisualStyleBackColor = true;
+        btnStopCamera.Click += btnStopCamera_Click;
         //
         // btnOpenImage
         //
@@ -90,6 +92,7 @@ partial class MainForm
         btnOpenImage.TabIndex = 3;
         btnOpenImage.Text = "Görüntü Seç...";
         btnOpenImage.UseVisualStyleBackColor = true;
+        btnOpenImage.Click += btnOpenImage_Click;
         //
         // lblStatus
         //
@@ -194,6 +197,7 @@ partial class MainForm
         // cameraTimer
         //
         cameraTimer.Interval = 40;   // saniyede ~25 kare
+        cameraTimer.Tick += cameraTimer_Tick;
         //
         // MainForm
         //
