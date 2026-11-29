@@ -215,6 +215,7 @@ partial class MainForm
         Name = "MainForm";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Yüz Algılama ve Tanıma";
+        Load += MainForm_Load;
         ((System.ComponentModel.ISupportInitialize)picView).EndInit();
         grpSamples.ResumeLayout(false);
         grpSamples.PerformLayout();

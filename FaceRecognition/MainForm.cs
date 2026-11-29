@@ -10,9 +10,13 @@ namespace FaceRecognition;
 public partial class MainForm : Form
 {
     private readonly CameraSource _camera = new CameraSource();
+    private FaceDetector? _detector;
 
-    /// <summary>Ekranda gösterilen son kare (kameradan veya dosyadan).</summary>
+    /// <summary>Ekranda gösterilen son kare (kameradan veya dosyadan), üzerine çizim yapılmamış hâli.</summary>
     private Mat? _currentFrame;
+
+    /// <summary>Son karede bulunan yüzlerin dikdörtgenleri.</summary>
+    private Rect[] _currentFaces = Array.Empty<Rect>();
 
     public MainForm()
     {
@@ -22,8 +26,23 @@ public partial class MainForm : Form
         {
             cameraTimer.Stop();
             _camera.Dispose();
+            _detector?.Dispose();
         };
         UpdateStatus();
+    }
+
+    /// <summary>Açılışta yüz algılama modeli yüklenir. Yoksa uygulama yine açılır, sadece yüz bulunamaz.</summary>
+    private void MainForm_Load(object? sender, EventArgs e)
+    {
+        string cascadePath = Path.Combine(AppContext.BaseDirectory, "Data", "haarcascade_frontalface_default.xml");
+        try
+        {
+            _detector = new FaceDetector(cascadePath);
+        }
+        catch (FaceAppException ex)
+        {
+            ShowError(ex.Message + "\n\nGörüntü gösterilir ama yüz algılama yapılamaz.");
+        }
     }
 
     private void btnStartCamera_Click(object? sender, EventArgs e)
@@ -86,18 +105,41 @@ public partial class MainForm : Form
         }
 
         ShowFrame(image);
-        lblResult.Text = "Görüntü: " + Path.GetFileName(path);
+        lblResult.Text = "Görüntü: " + Path.GetFileName(path) + "   |   " + lblResult.Text;
     }
 
-    /// <summary>Kareyi PictureBox'ta gösterir; bir önceki kare ve resim bellekten bırakılır.</summary>
+    /// <summary>
+    /// Karedeki yüzleri bulur, dikdörtgenlerini çizip PictureBox'ta gösterir.
+    /// Bir önceki kare ve resim bellekten bırakılır.
+    /// </summary>
     private void ShowFrame(Mat frame)
     {
         _currentFrame?.Dispose();
         _currentFrame = frame;
+        _currentFaces = _detector != null ? _detector.Detect(frame) : Array.Empty<Rect>();
+
+        Bitmap bitmap = BitmapConverter.ToBitmap(frame);   // OpenCV Mat → .NET Bitmap
+        DrawFaces(bitmap);
 
         Image? oldImage = picView.Image;
-        picView.Image = BitmapConverter.ToBitmap(frame);   // OpenCV Mat → .NET Bitmap
+        picView.Image = bitmap;
         oldImage?.Dispose();
+
+        lblResult.Text = "Algılanan yüz: " + _currentFaces.Length;
+    }
+
+    /// <summary>
+    /// Bulunan her yüzün etrafına dikdörtgen çizer.
+    /// Çizim .NET Graphics ile yapılır çünkü OpenCV'nin yazı fontu Türkçe harfleri (ı, ş, ğ) gösteremez.
+    /// </summary>
+    private void DrawFaces(Bitmap bitmap)
+    {
+        using Graphics g = Graphics.FromImage(bitmap);
+        int penWidth = Math.Max(2, bitmap.Width / 250);   // büyük resimlerde çizgi de kalın olsun
+        using var pen = new Pen(Color.LimeGreen, penWidth);
+
+        foreach (Rect face in _currentFaces)
+            g.DrawRectangle(pen, face.X, face.Y, face.Width, face.Height);
     }
 
     /// <summary>Butonları ve durum etiketini kameranın durumuna göre ayarlar.</summary>
