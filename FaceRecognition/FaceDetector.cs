@@ -37,7 +37,7 @@ public class FaceDetector : IDisposable
         if (!File.Exists(modelPath))
             throw new FaceAppException("Yüz algılama model dosyası bulunamadı:\n" + modelPath);
 
-        _modelPath = modelPath;
+        _modelPath = OpenCvPath.Prepare(modelPath);   // Türkçe karakterli yollar için
     }
 
     /// <summary>Görüntüdeki tüm yüzleri döndürür (birden fazla olabilir).</summary>

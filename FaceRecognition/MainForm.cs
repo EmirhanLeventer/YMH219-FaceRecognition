@@ -257,7 +257,7 @@ public partial class MainForm : Form
     {
         _currentFrame?.Dispose();
         _currentFrame = frame;
-        _currentFaces = _detector != null ? _detector.Detect(frame) : new List<DetectedFace>();
+        _currentFaces = DetectFaces(frame);
 
         Bitmap bitmap = BitmapConverter.ToBitmap(frame);   // OpenCV Mat → .NET Bitmap
         DrawFaces(bitmap);
@@ -269,6 +269,31 @@ public partial class MainForm : Form
         lblResult.Text = "Algılanan yüz: " + _currentFaces.Count;
         if (_currentLabels.Count > 0)
             lblResult.Text += "   |   " + string.Join(", ", _currentLabels);
+    }
+
+    /// <summary>
+    /// Yüzleri bulur. Algılama hata verirse (ör. model okunamadı) uygulama kapanmaz:
+    /// hata bir kez gösterilir ve algılama kapatılır, görüntü göstermeye devam edilir.
+    /// </summary>
+    private List<DetectedFace> DetectFaces(Mat frame)
+    {
+        if (_detector == null)
+            return new List<DetectedFace>();
+
+        try
+        {
+            return _detector.Detect(frame);
+        }
+        catch (FaceAppException ex)
+        {
+            _detector.Dispose();
+            _detector = null;
+            cameraTimer.Stop();   // mesaj kutusu açıkken Timer yeni hata üretmesin
+            ShowError(ex.Message + "\n\nGörüntü gösterilir ama yüz algılama yapılamaz.");
+            if (_camera.IsOpen)
+                cameraTimer.Start();
+            return new List<DetectedFace>();
+        }
     }
 
     /// <summary>

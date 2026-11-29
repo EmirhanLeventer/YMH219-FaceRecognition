@@ -34,7 +34,7 @@ public class FaceIdentifier : IDisposable
 
         try
         {
-            _net = CvDnn.ReadNetFromOnnx(modelPath)
+            _net = CvDnn.ReadNetFromOnnx(OpenCvPath.Prepare(modelPath))   // Türkçe karakterli yollar için
                    ?? throw new FaceAppException("Yüz tanıma modeli okunamadı:\n" + modelPath);
         }
         catch (OpenCVException ex)
