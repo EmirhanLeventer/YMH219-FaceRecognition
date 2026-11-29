@@ -4,7 +4,7 @@ namespace FaceRecognition;
 
 /// <summary>
 /// Yüz örneklerini bilgisayarda bir klasörde saklar:
-/// %AppData%\YMH219-FaceRecognition\ornekler\&lt;isim&gt;\&lt;zaman&gt;.png
+/// %AppData%\YMH219-FaceRecognition\yuz_ornekleri\&lt;isim&gt;\&lt;zaman&gt;.png
 /// Örnekler yalnızca bu bilgisayarda kalır, hiçbir yere gönderilmez.
 /// </summary>
 public class FaceSampleStore
@@ -14,14 +14,14 @@ public class FaceSampleStore
     public FaceSampleStore()
     {
         RootFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "YMH219-FaceRecognition", "ornekler");
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "YMH219-FaceRecognition", "yuz_ornekleri");
     }
 
     /// <summary>
-    /// Bir yüz örneğini kişinin klasörüne kaydeder.
+    /// Hizalanmış bir yüz örneğini kişinin klasörüne kaydeder.
     /// İsim boşsa veya klasör adında kullanılamayan karakter varsa FaceAppException fırlatır.
     /// </summary>
-    public void SaveSample(string name, Mat face)
+    public void SaveSample(string name, Mat alignedFace)
     {
         name = name.Trim();
         if (name == "")
@@ -33,8 +33,16 @@ public class FaceSampleStore
         Directory.CreateDirectory(folder);
 
         string file = Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".png");
-        if (!Cv2.ImWrite(file, face))
+        if (!Cv2.ImWrite(file, alignedFace))
             throw new FaceAppException("Örnek dosyaya yazılamadı:\n" + file);
+    }
+
+    /// <summary>Bir kişinin tüm örneklerini (klasörünü) siler.</summary>
+    public void DeletePerson(string name)
+    {
+        string folder = Path.Combine(RootFolder, name);
+        if (Directory.Exists(folder))
+            Directory.Delete(folder, true);
     }
 
     /// <summary>Kayıtlı kişiler ve her birinin örnek sayısı (isme göre sıralı).</summary>
@@ -53,7 +61,7 @@ public class FaceSampleStore
         return people;
     }
 
-    /// <summary>Tüm örnekleri (isim, gri yüz resmi) olarak yükler. Okunamayan dosyalar atlanır.</summary>
+    /// <summary>Tüm örnekleri (isim, hizalanmış yüz resmi) olarak yükler. Okunamayan dosyalar atlanır.</summary>
     public List<(string Name, Mat Face)> LoadAll()
     {
         var samples = new List<(string, Mat)>();
@@ -65,16 +73,16 @@ public class FaceSampleStore
             string name = Path.GetFileName(folder);
             foreach (string file in Directory.GetFiles(folder, "*.png"))
             {
-                Mat face = Cv2.ImRead(file, ImreadModes.Grayscale);
+                Mat face = Cv2.ImRead(file, ImreadModes.Color);
                 if (face.Empty())
                 {
                     face.Dispose();
                     continue;
                 }
 
-                // Eski veya elle eklenmiş farklı boyuttaki resimler de standart boyuta getirilir
-                if (face.Size() != FaceDetector.FaceSize)
-                    Cv2.Resize(face, face, FaceDetector.FaceSize);
+                // Elle eklenmiş farklı boyuttaki resimler de modelin beklediği boyuta getirilir
+                if (face.Size() != FaceDetector.AlignedSize)
+                    Cv2.Resize(face, face, FaceDetector.AlignedSize);
 
                 samples.Add((name, face));
             }

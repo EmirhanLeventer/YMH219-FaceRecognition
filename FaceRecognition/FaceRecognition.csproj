@@ -13,9 +13,9 @@
     <PackageReference Include="OpenCvSharp4.Windows" Version="4.14.0.20261127" />
   </ItemGroup>
 
-  <!-- OpenCV'nin hazır yüz algılama modeli, programın yanına kopyalanır -->
+  <!-- OpenCV'nin hazır yüz algılama (YuNet) ve yüz tanıma (SFace) modelleri, programın yanına kopyalanır -->
   <ItemGroup>
-    <None Include="Data\haarcascade_frontalface_default.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Data\*.onnx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

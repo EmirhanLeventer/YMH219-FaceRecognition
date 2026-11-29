@@ -11,17 +11,17 @@ namespace FaceRecognition;
 public partial class MainForm : Form
 {
     private readonly CameraSource _camera = new CameraSource();
-    private FaceDetector? _detector;
     private readonly FaceSampleStore _store = new FaceSampleStore();
-    private readonly FaceIdentifier _identifier = new FaceIdentifier();
+    private FaceDetector? _detector;
+    private FaceIdentifier? _identifier;
 
     /// <summary>Ekranda gösterilen son kare (kameradan veya dosyadan), üzerine çizim yapılmamış hâli.</summary>
     private Mat? _currentFrame;
 
-    /// <summary>Son karede bulunan yüzlerin dikdörtgenleri.</summary>
-    private Rect[] _currentFaces = Array.Empty<Rect>();
+    /// <summary>Son karede bulunan yüzler.</summary>
+    private List<DetectedFace> _currentFaces = new List<DetectedFace>();
 
-    /// <summary>Son karede tanınan yüzlerin etiketleri, ör: "Emirhan (skor 42)".</summary>
+    /// <summary>Son karede tanınan yüzlerin etiketleri, ör: "Emirhan %66".</summary>
     private readonly List<string> _currentLabels = new List<string>();
 
     public MainForm()
@@ -33,53 +33,72 @@ public partial class MainForm : Form
             cameraTimer.Stop();
             _camera.Dispose();
             _detector?.Dispose();
-            _identifier.Dispose();
+            _identifier?.Dispose();
         };
         UpdateStatus();
     }
 
-    /// <summary>Açılışta yüz algılama modeli yüklenir. Yoksa uygulama yine açılır, sadece yüz bulunamaz.</summary>
+    /// <summary>
+    /// Açılışta algılama ve tanıma modelleri yüklenir. Bulunamazsa uygulama yine açılır,
+    /// kullanıcıya hangi dosyanın eksik olduğu söylenir.
+    /// </summary>
     private void MainForm_Load(object? sender, EventArgs e)
     {
-        string cascadePath = Path.Combine(AppContext.BaseDirectory, "Data", "haarcascade_frontalface_default.xml");
+        string dataFolder = Path.Combine(AppContext.BaseDirectory, "Data");
+
         try
         {
-            _detector = new FaceDetector(cascadePath);
+            _detector = new FaceDetector(Path.Combine(dataFolder, "face_detection_yunet_2023mar.onnx"));
         }
         catch (FaceAppException ex)
         {
             ShowError(ex.Message + "\n\nGörüntü gösterilir ama yüz algılama yapılamaz.");
         }
 
+        try
+        {
+            _identifier = new FaceIdentifier(Path.Combine(dataFolder, "face_recognition_sface_2021dec_int8.onnx"));
+        }
+        catch (FaceAppException ex)
+        {
+            ShowError(ex.Message + "\n\nYüzler algılanır ama kime ait olduğu tahmin edilemez.");
+        }
+
         // Daha önce eklenmiş örnekler varsa model açılışta otomatik eğitilir.
         RefreshPeople();
         if (lstPeople.Items.Count > 0)
             TrainModel(showMessage: false);
+        UpdateStatus();
     }
 
     /// <summary>
-    /// Ekrandaki en büyük yüzü (kameraya en yakın kişi) yazılan isimle örnek olarak kaydeder.
+    /// Ekrandaki en büyük yüzü (kameraya en yakın kişi) hizalayıp yazılan isimle örnek olarak kaydeder.
+    /// Kaydedilen örnek, doğru yerin kaydedildiği görülsün diye küçük resim olarak gösterilir.
     /// </summary>
     private void btnAddSample_Click(object? sender, EventArgs e)
     {
-        if (_currentFrame == null || _currentFaces.Length == 0)
+        if (_currentFrame == null || _currentFaces.Count == 0)
         {
             ShowError("Ekranda yüz algılanmadı. Kamerayı açıp yüzünüz yeşil kutu içine alınınca tekrar deneyin.");
             return;
         }
 
-        Rect biggest = _currentFaces.OrderByDescending(r => r.Width * r.Height).First();
-        using Mat face = FaceDetector.CropFace(_currentFrame, biggest);
+        DetectedFace biggest = _currentFaces.OrderByDescending(f => f.Box.Width * f.Box.Height).First();
+        using Mat aligned = FaceDetector.AlignFace(_currentFrame, biggest);
 
         try
         {
-            _store.SaveSample(txtName.Text, face);
+            _store.SaveSample(txtName.Text, aligned);
         }
         catch (FaceAppException ex)
         {
             ShowError(ex.Message);
             return;
         }
+
+        Image? old = picLastSample.Image;
+        picLastSample.Image = BitmapConverter.ToBitmap(aligned);
+        old?.Dispose();
 
         RefreshPeople();
         lblModel.Text = "Model: yeni örnek eklendi, \"Modeli Eğit\"e basın";
@@ -90,9 +109,54 @@ public partial class MainForm : Form
         TrainModel(showMessage: true);
     }
 
+    /// <summary>Listede seçili kişinin tüm örneklerini (onay alarak) siler ve modeli yeniden eğitir.</summary>
+    private void btnDeletePerson_Click(object? sender, EventArgs e)
+    {
+        if (lstPeople.SelectedItem is not PersonItem person)
+        {
+            MessageBox.Show("Silmek için listeden bir kişi seçin.", "Kişi seçilmedi",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        DialogResult answer = MessageBox.Show($"\"{person.Name}\" kişisinin {person.Count} örneği silinsin mi?",
+                                              "Silme onayı", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer != DialogResult.Yes)
+            return;
+
+        try
+        {
+            _store.DeletePerson(person.Name);
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            ShowError("Örnekler silinemedi: " + ex.Message);
+            return;
+        }
+
+        RefreshPeople();
+        if (lstPeople.Items.Count > 0)
+        {
+            TrainModel(showMessage: false);
+        }
+        else
+        {
+            _identifier?.Clear();
+            lblModel.Text = "Model: eğitilmedi";
+        }
+    }
+
     /// <summary>Kayıtlı tüm örneklerle modeli eğitir.</summary>
     private void TrainModel(bool showMessage)
     {
+        if (_identifier == null)
+        {
+            if (showMessage)
+                ShowError("Yüz tanıma modeli yüklenemediği için eğitim yapılamıyor.");
+            return;
+        }
+
+        Cursor = Cursors.WaitCursor;
         List<(string Name, Mat Face)> samples = _store.LoadAll();
         try
         {
@@ -110,6 +174,7 @@ public partial class MainForm : Form
         {
             foreach (var sample in samples)
                 sample.Face.Dispose();
+            Cursor = Cursors.Default;
         }
     }
 
@@ -118,7 +183,7 @@ public partial class MainForm : Form
     {
         lstPeople.Items.Clear();
         foreach (var person in _store.GetPeople())
-            lstPeople.Items.Add($"{person.Key} ({person.Value} örnek)");
+            lstPeople.Items.Add(new PersonItem(person.Key, person.Value));
     }
 
     private void btnStartCamera_Click(object? sender, EventArgs e)
@@ -185,14 +250,14 @@ public partial class MainForm : Form
     }
 
     /// <summary>
-    /// Karedeki yüzleri bulur, dikdörtgenlerini çizip PictureBox'ta gösterir.
+    /// Karedeki yüzleri bulur, tanır, kutularını ve etiketlerini çizip PictureBox'ta gösterir.
     /// Bir önceki kare ve resim bellekten bırakılır.
     /// </summary>
     private void ShowFrame(Mat frame)
     {
         _currentFrame?.Dispose();
         _currentFrame = frame;
-        _currentFaces = _detector != null ? _detector.Detect(frame) : Array.Empty<Rect>();
+        _currentFaces = _detector != null ? _detector.Detect(frame) : new List<DetectedFace>();
 
         Bitmap bitmap = BitmapConverter.ToBitmap(frame);   // OpenCV Mat → .NET Bitmap
         DrawFaces(bitmap);
@@ -201,13 +266,13 @@ public partial class MainForm : Form
         picView.Image = bitmap;
         oldImage?.Dispose();
 
-        lblResult.Text = "Algılanan yüz: " + _currentFaces.Length;
-        if (_identifier.IsTrained && _currentFaces.Length > 0)
+        lblResult.Text = "Algılanan yüz: " + _currentFaces.Count;
+        if (_currentLabels.Count > 0)
             lblResult.Text += "   |   " + string.Join(", ", _currentLabels);
     }
 
     /// <summary>
-    /// Bulunan her yüzün etrafına dikdörtgen çizer.
+    /// Bulunan her yüzün etrafına kutu, model eğitildiyse üstüne isim ve benzerlik yüzdesi çizer.
     /// Çizim .NET Graphics ile yapılır çünkü OpenCV'nin yazı fontu Türkçe harfleri (ı, ş, ğ) gösteremez.
     /// </summary>
     private void DrawFaces(Bitmap bitmap)
@@ -217,30 +282,30 @@ public partial class MainForm : Form
         using var font = new Font("Segoe UI", Math.Max(10, bitmap.Width / 50), FontStyle.Bold);
 
         _currentLabels.Clear();
-        foreach (Rect face in _currentFaces)
+        foreach (DetectedFace face in _currentFaces)
         {
             Color color = Color.LimeGreen;
 
-            if (_identifier.IsTrained)
+            if (_identifier != null && _identifier.IsTrained)
             {
-                // Tanıma: yüz kesilip modele sorulur, etiket ve skor kutunun üstüne yazılır
-                using Mat crop = FaceDetector.CropFace(_currentFrame!, face);
-                var (name, score) = _identifier.Predict(crop);
-                string label = $"{name} (skor {score:0})";
+                // Tanıma: yüz hizalanıp modele sorulur, isim ve benzerlik kutunun üstüne yazılır
+                using Mat aligned = FaceDetector.AlignFace(_currentFrame!, face);
+                var (name, similarity) = _identifier.Predict(aligned);
+                string label = $"{name} %{similarity * 100:0}";
                 _currentLabels.Add(label);
 
                 if (name == FaceIdentifier.UnknownName)
                     color = Color.OrangeRed;
 
                 SizeF textSize = g.MeasureString(label, font);
-                float textY = Math.Max(0, face.Y - textSize.Height);
+                float textY = Math.Max(0, face.Box.Y - textSize.Height);
                 using var back = new SolidBrush(color);
-                g.FillRectangle(back, face.X, textY, textSize.Width, textSize.Height);
-                g.DrawString(label, font, Brushes.Black, face.X, textY);
+                g.FillRectangle(back, face.Box.X, textY, textSize.Width, textSize.Height);
+                g.DrawString(label, font, Brushes.Black, face.Box.X, textY);
             }
 
             using var pen = new Pen(color, penWidth);
-            g.DrawRectangle(pen, face.X, face.Y, face.Width, face.Height);
+            g.DrawRectangle(pen, face.Box.X, face.Box.Y, face.Box.Width, face.Box.Height);
         }
     }
 
@@ -266,5 +331,20 @@ public partial class MainForm : Form
     {
         lblStatus.Text = text;
         lblStatus.ForeColor = color;
+    }
+
+    /// <summary>Kişi listesindeki bir satır: isim ve örnek sayısı.</summary>
+    private class PersonItem
+    {
+        public string Name { get; }
+        public int Count { get; }
+
+        public PersonItem(string name, int count)
+        {
+            Name = name;
+            Count = count;
+        }
+
+        public override string ToString() => $"{Name} ({Count} örnek)";
     }
 }

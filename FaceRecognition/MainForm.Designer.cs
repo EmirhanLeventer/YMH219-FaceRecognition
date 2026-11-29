@@ -44,8 +44,12 @@ partial class MainForm
         lblPeople = new Label();
         lstPeople = new ListBox();
         lblModel = new Label();
+        btnDeletePerson = new Button();
+        lblLastSample = new Label();
+        picLastSample = new PictureBox();
         cameraTimer = new System.Windows.Forms.Timer(components);
         ((System.ComponentModel.ISupportInitialize)picView).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)picLastSample).BeginInit();
         grpSamples.SuspendLayout();
         SuspendLayout();
         //
@@ -121,6 +125,9 @@ partial class MainForm
         grpSamples.Controls.Add(lblInfo);
         grpSamples.Controls.Add(lblPeople);
         grpSamples.Controls.Add(lstPeople);
+        grpSamples.Controls.Add(btnDeletePerson);
+        grpSamples.Controls.Add(lblLastSample);
+        grpSamples.Controls.Add(picLastSample);
         grpSamples.Controls.Add(lblModel);
         grpSamples.Location = new Point(668, 12);
         grpSamples.Name = "grpSamples";
@@ -170,7 +177,7 @@ partial class MainForm
         lblInfo.Location = new Point(12, 98);
         lblInfo.Name = "lblInfo";
         lblInfo.Size = new Size(276, 66);
-        lblInfo.Text = "Kameraya bakın, isminizi yazıp \"Örnek Ekle\"ye basın. Kişi başına farklı açılardan 10 veya daha fazla örnek önerilir. Skor ne kadar düşükse yüz o kadar benzer.";
+        lblInfo.Text = "Kameraya bakın, isminizi yazıp \"Örnek Ekle\"ye basın. Kişi başına farklı açılardan 10 veya daha fazla örnek önerilir. Yüzün üstünde isim ve benzerlik yüzdesi görünür.";
         //
         // lblPeople
         //
@@ -181,12 +188,39 @@ partial class MainForm
         //
         // lstPeople
         //
-        lstPeople.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+        lstPeople.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         lstPeople.IntegralHeight = false;
         lstPeople.Location = new Point(12, 188);
         lstPeople.Name = "lstPeople";
-        lstPeople.Size = new Size(276, 284);
+        lstPeople.Size = new Size(276, 150);
         lstPeople.TabIndex = 3;
+        //
+        // btnDeletePerson
+        //
+        btnDeletePerson.Location = new Point(12, 344);
+        btnDeletePerson.Name = "btnDeletePerson";
+        btnDeletePerson.Size = new Size(134, 28);
+        btnDeletePerson.TabIndex = 4;
+        btnDeletePerson.Text = "Seçili Kişiyi Sil";
+        btnDeletePerson.UseVisualStyleBackColor = true;
+        btnDeletePerson.Click += btnDeletePerson_Click;
+        //
+        // lblLastSample
+        //
+        lblLastSample.AutoSize = true;
+        lblLastSample.Location = new Point(12, 384);
+        lblLastSample.Name = "lblLastSample";
+        lblLastSample.Text = "Son eklenen örnek:";
+        //
+        // picLastSample
+        //
+        picLastSample.BackColor = Color.FromArgb(40, 40, 40);
+        picLastSample.BorderStyle = BorderStyle.FixedSingle;
+        picLastSample.Location = new Point(130, 384);
+        picLastSample.Name = "picLastSample";
+        picLastSample.Size = new Size(90, 90);
+        picLastSample.SizeMode = PictureBoxSizeMode.Zoom;
+        picLastSample.TabStop = false;
         //
         // lblModel
         //
@@ -219,6 +253,7 @@ partial class MainForm
         Text = "Yüz Algılama ve Tanıma";
         Load += MainForm_Load;
         ((System.ComponentModel.ISupportInitialize)picView).EndInit();
+        ((System.ComponentModel.ISupportInitialize)picLastSample).EndInit();
         grpSamples.ResumeLayout(false);
         grpSamples.PerformLayout();
         ResumeLayout(false);
@@ -242,5 +277,8 @@ partial class MainForm
     private Label lblPeople;
     private ListBox lstPeople;
     private Label lblModel;
+    private Button btnDeletePerson;
+    private Label lblLastSample;
+    private PictureBox picLastSample;
     private System.Windows.Forms.Timer cameraTimer;
 }
