@@ -152,6 +152,7 @@ partial class MainForm
         btnAddSample.TabIndex = 1;
         btnAddSample.Text = "Örnek Ekle";
         btnAddSample.UseVisualStyleBackColor = true;
+        btnAddSample.Click += btnAddSample_Click;
         //
         // btnTrain
         //
@@ -161,19 +162,20 @@ partial class MainForm
         btnTrain.TabIndex = 2;
         btnTrain.Text = "Modeli Eğit";
         btnTrain.UseVisualStyleBackColor = true;
+        btnTrain.Click += btnTrain_Click;
         //
         // lblInfo
         //
         lblInfo.ForeColor = Color.DimGray;
         lblInfo.Location = new Point(12, 98);
         lblInfo.Name = "lblInfo";
-        lblInfo.Size = new Size(276, 48);
-        lblInfo.Text = "Kameraya bakın, isminizi yazıp \"Örnek Ekle\"ye basın. Kişi başına farklı açılardan 10 veya daha fazla örnek önerilir.";
+        lblInfo.Size = new Size(276, 66);
+        lblInfo.Text = "Kameraya bakın, isminizi yazıp \"Örnek Ekle\"ye basın. Kişi başına farklı açılardan 10 veya daha fazla örnek önerilir. Skor ne kadar düşükse yüz o kadar benzer.";
         //
         // lblPeople
         //
         lblPeople.AutoSize = true;
-        lblPeople.Location = new Point(12, 152);
+        lblPeople.Location = new Point(12, 168);
         lblPeople.Name = "lblPeople";
         lblPeople.Text = "Kayıtlı kişiler (örnek sayısı):";
         //
@@ -181,9 +183,9 @@ partial class MainForm
         //
         lstPeople.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
         lstPeople.IntegralHeight = false;
-        lstPeople.Location = new Point(12, 172);
+        lstPeople.Location = new Point(12, 188);
         lstPeople.Name = "lstPeople";
-        lstPeople.Size = new Size(276, 300);
+        lstPeople.Size = new Size(276, 284);
         lstPeople.TabIndex = 3;
         //
         // lblModel
