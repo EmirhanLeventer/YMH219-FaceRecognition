@@ -33,6 +33,7 @@ partial class MainForm
         btnStartCamera = new Button();
         btnStopCamera = new Button();
         btnOpenImage = new Button();
+        btnSaveFaces = new Button();
         lblStatus = new Label();
         lblResult = new Label();
         grpSamples = new GroupBox();
@@ -97,6 +98,17 @@ partial class MainForm
         btnOpenImage.Text = "Görüntü Seç...";
         btnOpenImage.UseVisualStyleBackColor = true;
         btnOpenImage.Click += btnOpenImage_Click;
+        //
+        // btnSaveFaces
+        //
+        btnSaveFaces.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        btnSaveFaces.Location = new Point(420, 502);
+        btnSaveFaces.Name = "btnSaveFaces";
+        btnSaveFaces.Size = new Size(130, 30);
+        btnSaveFaces.TabIndex = 5;
+        btnSaveFaces.Text = "Yüzleri Kaydet";
+        btnSaveFaces.UseVisualStyleBackColor = true;
+        btnSaveFaces.Click += btnSaveFaces_Click;
         //
         // lblStatus
         //
@@ -244,6 +256,7 @@ partial class MainForm
         Controls.Add(btnStartCamera);
         Controls.Add(btnStopCamera);
         Controls.Add(btnOpenImage);
+        Controls.Add(btnSaveFaces);
         Controls.Add(lblStatus);
         Controls.Add(lblResult);
         Controls.Add(grpSamples);
@@ -266,6 +279,7 @@ partial class MainForm
     private Button btnStartCamera;
     private Button btnStopCamera;
     private Button btnOpenImage;
+    private Button btnSaveFaces;
     private Label lblStatus;
     private Label lblResult;
     private GroupBox grpSamples;

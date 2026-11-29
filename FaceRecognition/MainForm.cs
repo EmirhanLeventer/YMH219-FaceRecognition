@@ -104,6 +104,32 @@ public partial class MainForm : Form
         lblModel.Text = "Model: yeni örnek eklendi, \"Modeli Eğit\"e basın";
     }
 
+    /// <summary>Ekranda algılanan tüm yüzleri ayrı bir klasöre kaydeder ve klasörü açmayı önerir.</summary>
+    private void btnSaveFaces_Click(object? sender, EventArgs e)
+    {
+        if (_currentFrame == null || _currentFaces.Count == 0)
+        {
+            ShowError("Kaydedilecek yüz yok. Önce kamerada veya seçilen resimde yüz algılanmalı.");
+            return;
+        }
+
+        string folder;
+        try
+        {
+            folder = FaceExporter.Save(_currentFrame, _currentFaces, _currentLabels);
+        }
+        catch (FaceAppException ex)
+        {
+            ShowError(ex.Message);
+            return;
+        }
+
+        DialogResult answer = MessageBox.Show($"{_currentFaces.Count} yüz kaydedildi:\n{folder}\n\nKlasör açılsın mı?",
+                                              "Yüzler kaydedildi", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+        if (answer == DialogResult.Yes)
+            System.Diagnostics.Process.Start("explorer.exe", folder);
+    }
+
     private void btnTrain_Click(object? sender, EventArgs e)
     {
         TrainModel(showMessage: true);
@@ -237,10 +263,9 @@ public partial class MainForm : Form
 
     private void LoadImageFile(string path)
     {
-        Mat image = Cv2.ImRead(path);
-        if (image.Empty())
+        Mat? image = ImageFile.Read(path);
+        if (image == null)
         {
-            image.Dispose();
             ShowError("Resim açılamadı. Dosya bozuk veya desteklenmeyen bir biçimde olabilir.");
             return;
         }

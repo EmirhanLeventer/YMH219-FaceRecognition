@@ -33,8 +33,7 @@ public class FaceSampleStore
         Directory.CreateDirectory(folder);
 
         string file = Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".png");
-        if (!Cv2.ImWrite(file, alignedFace))
-            throw new FaceAppException("Örnek dosyaya yazılamadı:\n" + file);
+        ImageFile.WritePng(file, alignedFace);
     }
 
     /// <summary>Bir kişinin tüm örneklerini (klasörünü) siler.</summary>
@@ -73,12 +72,9 @@ public class FaceSampleStore
             string name = Path.GetFileName(folder);
             foreach (string file in Directory.GetFiles(folder, "*.png"))
             {
-                Mat face = Cv2.ImRead(file, ImreadModes.Color);
-                if (face.Empty())
-                {
-                    face.Dispose();
+                Mat? face = ImageFile.Read(file);
+                if (face == null)
                     continue;
-                }
 
                 // Elle eklenmiş farklı boyuttaki resimler de modelin beklediği boyuta getirilir
                 if (face.Size() != FaceDetector.AlignedSize)
